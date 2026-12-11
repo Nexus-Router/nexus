@@ -114,6 +114,13 @@ api_key = "{{ env.ANTHROPIC_API_KEY }}"
 url = "https://api.githubcopilot.com/mcp/"
 auth.token = "{{ env.GITHUB_TOKEN }}"
 
+# Floo - build and run production web apps with your agent: hosting,
+# Postgres, auth, scheduled jobs and storage, managed through MCP.
+# Uncomment and set FLOO_KEY to your Floo API key to enable.
+# [mcp.servers.floo]
+# url = "https://api.getfloo.com/mcp"
+# auth.token = "{{ env.FLOO_KEY }}"
+
 [mcp.servers.filesystem]
 cmd = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/home/YOUR_USERNAME/Desktop"]
 

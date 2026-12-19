@@ -24,7 +24,8 @@ pub struct McpConfig {
     pub servers: BTreeMap<String, McpServer>,
     /// Enable structured content responses for better performance and type safety.
     /// When true (default), the search tool uses the `structuredContent` field.
-    /// When false, uses legacy `content` field with Content::json objects.
+    /// When false, uses legacy `content` field with Content::json objects and omits
+    /// `outputSchema` from the `search` tool definition.
     pub enable_structured_content: bool,
     /// Global header insertion rules for all MCP requests.
     /// Only supports insert operations - applied at client initialization time.

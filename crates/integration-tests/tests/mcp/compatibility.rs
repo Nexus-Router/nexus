@@ -248,3 +248,56 @@ async fn search_returns_proper_scores_in_both_modes() {
         assert!(score > 0.0);
     }
 }
+
+#[tokio::test]
+async fn search_output_schema_matches_structured_content_setting() {
+    for enable_structured in [false, true] {
+        let config = formatdoc! {r#"
+            [mcp]
+            enabled = true
+            enable_structured_content = {enable_structured}
+        "#};
+
+        let mut builder = TestServer::builder();
+        let mut service = TestService::sse("test_server".to_string());
+        service.add_tool(AdderTool);
+        builder.spawn_service(service).await;
+
+        let server = builder.build(&config).await;
+        let client = server.mcp_client("/mcp").await;
+
+        let tools = client.list_tools().await;
+        let search_tool = tools
+            .tools
+            .iter()
+            .find(|tool| tool.name.as_ref() == "search")
+            .expect("search tool should be listed");
+
+        let raw_result = client.search_raw(&["adder"]).await;
+
+        if enable_structured {
+            let schema = search_tool
+                .output_schema
+                .as_ref()
+                .expect("outputSchema should be advertised when structured content is enabled");
+            assert_eq!(schema.get("type").and_then(|v| v.as_str()), Some("object"));
+            assert!(
+                raw_result.structured_content.is_some(),
+                "search response should include structuredContent when enabled"
+            );
+        } else {
+            assert!(
+                search_tool.output_schema.is_none(),
+                "outputSchema must be omitted when structured content is disabled"
+            );
+            assert!(
+                raw_result.structured_content.is_none(),
+                "search response must omit structuredContent when disabled"
+            );
+            assert!(
+                !raw_result.content.is_empty(),
+                "search response should return legacy text content when disabled"
+            );
+        }
+    }
+}

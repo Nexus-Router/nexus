@@ -179,12 +179,16 @@ impl McpTestClient {
         self.service.list_tools(Default::default()).await.unwrap()
     }
 
-    pub async fn search(&self, keywords: &[&str]) -> Vec<serde_json::Value> {
+    pub async fn search_raw(&self, keywords: &[&str]) -> rmcp::model::CallToolResult {
         let arguments = json!({
             "keywords": keywords,
         });
 
-        let result = self.call_tool("search", arguments).await;
+        self.call_tool("search", arguments).await
+    }
+
+    pub async fn search(&self, keywords: &[&str]) -> Vec<serde_json::Value> {
+        let result = self.search_raw(keywords).await;
 
         // Prefer structured_content if available (new in rmcp 0.4.0)
         if let Some(structured) = result.structured_content {

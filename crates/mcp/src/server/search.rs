@@ -149,7 +149,18 @@ fn mcp_schema_settings() -> SchemaSettings {
     settings
 }
 
-pub fn rmcp_tool() -> Tool {
+fn search_output_schema() -> Option<Arc<serde_json::Map<String, serde_json::Value>>> {
+    let generator = mcp_schema_settings().into_generator();
+    match generator.into_root_schema_for::<SearchResponse>().to_value() {
+        serde_json::Value::Object(obj) => Some(Arc::new(obj)),
+        _ => {
+            log::warn!("Failed to generate output schema for search tool");
+            None
+        }
+    }
+}
+
+pub fn rmcp_tool(enable_structured_content: bool) -> Tool {
     // Create a schema generator with MCP-compatible settings
     let settings = mcp_schema_settings();
     let generator = settings.into_generator();
@@ -164,17 +175,8 @@ pub fn rmcp_tool() -> Tool {
         }
     };
 
-    // Generate output schema as a root schema
-    let settings = mcp_schema_settings();
-    let generator = settings.into_generator();
-    let output_schema_root = generator.into_root_schema_for::<SearchResponse>();
-    let output_schema_obj = match output_schema_root.to_value() {
-        serde_json::Value::Object(obj) => obj,
-        _ => {
-            log::warn!("Failed to generate output schema for search tool");
-            serde_json::Map::new()
-        }
-    };
+    // Only advertise outputSchema when structuredContent will be returned in tool responses.
+    let output_schema = enable_structured_content.then(search_output_schema).flatten();
 
     let description = indoc! {r#"
        Search for relevant tools. A list of matching tools with their\nscore is returned with a map of input fields and their types.
@@ -189,9 +191,26 @@ pub fn rmcp_tool() -> Tool {
         name: "search".into(),
         description: Some(description.into()),
         input_schema: Arc::new(search_schema_obj),
-        output_schema: Some(Arc::new(output_schema_obj)),
+        output_schema,
         annotations: Some(ToolAnnotations::new().read_only(true)),
         title: None,
         icons: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rmcp_tool_advertises_output_schema_only_when_structured_content_enabled() {
+        let modern = rmcp_tool(true);
+        assert_eq!(modern.name.as_ref(), "search");
+        let schema = modern.output_schema.as_ref().expect("output_schema should be present");
+        assert_eq!(schema.get("type").and_then(|v| v.as_str()), Some("object"));
+
+        let legacy = rmcp_tool(false);
+        assert_eq!(legacy.name.as_ref(), "search");
+        assert!(legacy.output_schema.is_none());
     }
 }

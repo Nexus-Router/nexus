@@ -135,7 +135,10 @@ impl McpServer {
             cache,
             rate_limit_manager,
             enable_structured_content: config.mcp.enable_structured_content,
-            tools: vec![search::rmcp_tool(), execute::rmcp_tool()],
+            tools: vec![
+                search::rmcp_tool(config.mcp.enable_structured_content),
+                execute::rmcp_tool(),
+            ],
             mcp_config: config.mcp,
         };
 
